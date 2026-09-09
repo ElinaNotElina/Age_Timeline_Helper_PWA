@@ -14,12 +14,9 @@ export async function currentSession(): Promise<Session | null> {
   return data.session
 }
 
-export async function sendMagicLink(email: string): Promise<void> {
+export async function signInWithPassword(email: string, password: string): Promise<void> {
   if (!supabase) throw new Error('Supabase не настроен')
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: window.location.origin }
-  })
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) throw error
 }
 

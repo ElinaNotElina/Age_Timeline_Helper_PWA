@@ -9,6 +9,7 @@ export type TimelineEvent = {
   id: string
   name: string
   date: string
+  endDate?: string
   description: string
   color: string
 }
