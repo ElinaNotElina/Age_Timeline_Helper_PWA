@@ -306,7 +306,7 @@ input, select, textarea { color: var(--cream); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 @media (max-width: 860px) {
-  .app-shell { padding: 10px 10px 92px; }
+  .app-shell { padding: 35px 10px 92px; }
   .app-header { margin-bottom: 12px; border-radius: 21px; min-height: 64px; padding: 8px 9px; }
   .brand-mark { width: 43px; height: 43px; flex-basis: 43px; border-radius: 14px; }
   .brand-star { font-size: 21px; }
