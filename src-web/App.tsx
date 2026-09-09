@@ -264,7 +264,7 @@ function App() {
             <span className="brand-orbit" />
           </div>
           <div className="brand-copy">
-            <p className="eyebrow">CHRONICLE</p>
+            <p className="eyebrow">CHRONICLE OF</p>
             <input
               className="title-input"
               aria-label="Название временной линии"
@@ -313,7 +313,7 @@ function App() {
             <div className="section-heading">
               <div>
                 <p className="eyebrow">ХРОНОЛОГИЯ</p>
-                <h2>Путь {selectedYear}</h2>
+                <h2> {selectedYear}</h2>
               </div>
               <span className="event-count">{visibleEvents.length} {visibleEvents.length === 1 ? 'событие' : 'событий'}</span>
             </div>
@@ -397,7 +397,7 @@ function App() {
           <section className="ages-section">
             <div className="section-heading compact">
               <div>
-                <p className="eyebrow">ВОЗРАСТ</p>
+                <p className="eyebrow">ВОЗРАСТ НА</p>
                 <h2>{monthNames[selectedMonth - 1]} {selectedYear}</h2>
               </div>
             </div>
@@ -453,7 +453,7 @@ function App() {
                 <div><p className="eyebrow">ДИАПАЗОН</p><h3>Настройки проекта</h3></div>
                 <label><span>Первый год</span><input type="number" min="1" max="9999" value={document.startYear} onChange={(event) => updateDocument((current) => ({ ...current, startYear: Number(event.target.value) }))} /></label>
                 <label><span>Количество лет</span><input type="number" min="1" max="200" value={document.yearRange} onChange={(event) => updateDocument((current) => ({ ...current, yearRange: Math.max(1, Number(event.target.value)) }))} /></label>
-                <p className="help-text">Изменения автоматически сохраняются в IndexedDB этого браузера. Периодически делайте экспорт JSON.</p>
+                <p className="help-text">Периодически делайте экспорт JSON.</p>
                 <div className="section-divider" />
                 <div><p className="eyebrow">SUPABASE</p><h3>Облачная копия</h3></div>
                 {!cloudConfigured ? (
@@ -468,7 +468,7 @@ function App() {
                   </>
                 ) : (
                   <form className="form-stack" onSubmit={handlePasswordLogin}>
-                    <p className="help-text">Войдите под единственным пользователем, которого вы создали вручную в Supabase.</p>
+                    <p className="help-text">Войдите с помощью почты и пароля</p>
                     <label><span>Email</span><input type="email" autoComplete="username" required placeholder="author@example.com" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
                     <label><span>Пароль</span><input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
                     <button className="button primary" type="submit">Войти в Supabase</button>
@@ -524,7 +524,7 @@ function CharacterEditor({ items, onChange }: { items: Character[]; onChange: (i
   return <div className="form-stack">
     <div className="editor-intro">
       <div className="mini-orbit">✦</div>
-      <p>Создайте людей, возраст которых будет отображаться на летописи.</p>
+      <p>Добавить нового персонажа</p>
     </div>
 
     <form className="form-stack" onSubmit={submit}>
@@ -590,7 +590,7 @@ function EventEditor({ items, selectedId, onSelect, onChange }: { items: Timelin
   return <div className="form-stack">
     <div className="editor-intro">
       <div className="mini-orbit">✧</div>
-      <p>Добавляйте важные моменты и связывайте их с выбранным годом.</p>
+      <p>Добавить новые события</p>
     </div>
 
     <form className="form-stack" onSubmit={submit}>

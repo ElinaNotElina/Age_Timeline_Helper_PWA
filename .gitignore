@@ -35,3 +35,4 @@ dist/
 .env.local
 .env.*.local
 *.tsbuildinfo
+dev-dist/

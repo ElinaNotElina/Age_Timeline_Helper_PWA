@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.png'],
+      includeAssets: ['apple-touch-icon.png'],
       manifest: {
         name: 'Age Timeline Helper',
         short_name: 'Timeline',
@@ -22,7 +22,7 @@ export default defineConfig({
         scope: '/',
         icons: [
           {
-            src: '/icon.png',
+            src: '/apple-touch-icon.png',
             sizes: '1254x1254',
             type: 'image/png',
             purpose: 'any maskable'
