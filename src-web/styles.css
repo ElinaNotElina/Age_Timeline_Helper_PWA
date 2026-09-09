@@ -315,13 +315,13 @@ input, select, textarea { color: var(--cream); }
   .brand-subtitle { font-size: 8px; }
   .save-state { display: none; }
   .portrait-layout { display: block; width: 100%; }
-  .mobile-tabs { position: fixed; z-index: 22; left: 1px; right: 1px; bottom: max(0px, env(safe-area-inset-bottom)); min-height: 64px;  padding: 6px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .mobile-tabs { position: fixed; z-index: 22; left: 0; right: 0; bottom: 0; min-height: 64px; border-radius: 20px 20px 0 0; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
   .mobile-tabs button { flex-direction: column; min-height: 52px; border-radius: 14px; font-size: 8px; }
   .mobile-tabs button.active { color: var(--gold-soft); background: rgba(232,200,145,.07); }
   .editor-backdrop { display: block; position: fixed; z-index: 18; inset: 0; border: 0; background: rgba(2, 3, 13, .7); backdrop-filter: blur(4px); }
   .editor-card {
     display: block; position: fixed; z-index: 20; top: auto; left: 10px; right: 10px;
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 72px); min-height: 0; max-height: min(74vh, 650px);
+    bottom: calc(70px + max(6px, env(safe-area-inset-bottom))); min-height: 0; max-height: min(74vh, 650px);
     margin: 0; border-radius: 24px; transform: translateY(calc(100% + 100px)); visibility: hidden; opacity: 0;
     transition: transform .25s ease, opacity .2s ease, visibility .25s;
   }

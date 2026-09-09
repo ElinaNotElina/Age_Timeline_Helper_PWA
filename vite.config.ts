@@ -25,7 +25,7 @@ export default defineConfig({
             src: '/apple-touch-icon.png',
             sizes: '1254x1254',
             type: 'image/png',
-            purpose: 'any maskable'
+            purpose: 'any'
           }
         ]
       },

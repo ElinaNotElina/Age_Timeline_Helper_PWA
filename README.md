@@ -199,7 +199,7 @@ src-web/
   initialData.ts   начальные данные из Java-версии
   styles.css       portrait-first дизайн
 public/
-  icon.png         иконка приложения
+  apple-touch-icon.png  иконка PWA и домашнего экрана iPhone
   _headers         заголовки Cloudflare
   _redirects       маршрутизация SPA
 src/               исходная Java/Swing-версия
