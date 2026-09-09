@@ -307,7 +307,7 @@ input, select, textarea { color: var(--cream); }
 
 @media (max-width: 860px) {
   .app-shell { padding: 10px 10px 92px; }
-  .app-header { margin-top: 40px; margin-bottom: 12px; border-radius: 21px; min-height: 64px; padding: 8px 9px; }
+  .app-header { margin-top: 60px; margin-bottom: 12px; border-radius: 21px; min-height: 64px; padding: 8px 9px; }
   .brand-mark { width: 43px; height: 43px; flex-basis: 43px; border-radius: 14px; }
   .brand-star { font-size: 21px; }
   .brand-orbit { width: 32px; }
