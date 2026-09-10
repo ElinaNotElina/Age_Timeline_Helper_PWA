@@ -8,6 +8,7 @@ import './styles.css'
 
 type Tab = 'characters' | 'events' | 'settings'
 type Notice = { kind: 'ok' | 'error'; text: string } | null
+type SyncState = 'local' | 'loading' | 'saving' | 'synced' | 'offline' | 'error'
 
 type TimelinePlacement = {
   event: TimelineEvent
@@ -18,6 +19,26 @@ type TimelinePlacement = {
 
 function freshId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`
+}
+
+function syncStorageKey(userId: string): string {
+  return `age-timeline:last-synced-at:${userId}`
+}
+
+function readLastSyncedAt(userId: string): string | null {
+  try {
+    return window.localStorage.getItem(syncStorageKey(userId))
+  } catch {
+    return null
+  }
+}
+
+function rememberSyncedAt(userId: string, updatedAt: string): void {
+  try {
+    window.localStorage.setItem(syncStorageKey(userId), updatedAt)
+  } catch {
+    // Синхронизация продолжает работать, даже если браузер запретил localStorage.
+  }
 }
 
 function normalizeDocument(value: unknown): TimelineDocument {
@@ -42,7 +63,9 @@ function normalizeDocument(value: unknown): TimelineDocument {
     title: candidate.title || 'Таймлайн',
     startYear: Number.isInteger(candidate.startYear) ? Number(candidate.startYear) : 2024,
     yearRange: Number.isInteger(candidate.yearRange) ? Math.max(1, Number(candidate.yearRange)) : 30,
-    updatedAt: new Date().toISOString(),
+    updatedAt: typeof candidate.updatedAt === 'string' && !Number.isNaN(Date.parse(candidate.updatedAt))
+      ? candidate.updatedAt
+      : new Date(0).toISOString(),
     characters,
     events
   }
@@ -108,7 +131,20 @@ function App() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [userEmail, setUserEmail] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [cloudReady, setCloudReady] = useState(false)
+  const [syncState, setSyncState] = useState<SyncState>('local')
+  const [loadRetry, setLoadRetry] = useState(0)
+  const [saveRetry, setSaveRetry] = useState(0)
   const importRef = useRef<HTMLInputElement>(null)
+  const documentRef = useRef(document)
+  const cloudLoadRequestRef = useRef(0)
+  const lastUploadedAtRef = useRef<string | null>(null)
+  const uploadQueueRef = useRef<Promise<void>>(Promise.resolve())
+
+  useEffect(() => {
+    documentRef.current = document
+  }, [document])
 
   useEffect(() => {
     loadLocalDocument()
@@ -131,10 +167,112 @@ function App() {
 
   useEffect(() => {
     if (!supabase) return
-    currentSession().then((session) => setUserEmail(session?.user.email ?? null)).catch(() => undefined)
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserEmail(session?.user.email ?? null))
+    const applySession = (session: Awaited<ReturnType<typeof currentSession>>) => {
+      setUserEmail(session?.user.email ?? null)
+      setUserId(session?.user.id ?? null)
+      if (!session) {
+        setCloudReady(false)
+        setSyncState('local')
+        lastUploadedAtRef.current = null
+      }
+    }
+    currentSession().then(applySession).catch(() => undefined)
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => applySession(session))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    const retryWhenOnline = () => {
+      if (cloudReady) setSaveRetry((current) => current + 1)
+      else setLoadRetry((current) => current + 1)
+    }
+    window.addEventListener('online', retryWhenOnline)
+    return () => window.removeEventListener('online', retryWhenOnline)
+  }, [cloudReady])
+
+  useEffect(() => {
+    if (!hydrated || !userId) return
+
+    const requestId = ++cloudLoadRequestRef.current
+    setCloudReady(false)
+    setSyncState(navigator.onLine ? 'loading' : 'offline')
+
+    void (async () => {
+      try {
+        const remote = await downloadDocument()
+        if (cloudLoadRequestRef.current !== requestId) return
+
+        if (remote) {
+          const normalized = normalizeDocument(remote)
+          const local = documentRef.current
+          const lastSyncedAt = readLastSyncedAt(userId)
+          const localHasPendingChanges = Boolean(lastSyncedAt && local.updatedAt !== lastSyncedAt)
+          const localIsNewer = Date.parse(local.updatedAt) > Date.parse(normalized.updatedAt)
+
+          if (localHasPendingChanges && localIsNewer) {
+            await uploadDocument(local)
+            if (cloudLoadRequestRef.current !== requestId) return
+            lastUploadedAtRef.current = local.updatedAt
+            rememberSyncedAt(userId, local.updatedAt)
+          } else {
+            lastUploadedAtRef.current = normalized.updatedAt
+            rememberSyncedAt(userId, normalized.updatedAt)
+            setDocument(normalized)
+            setSelectedYear(normalized.startYear)
+            setSelectedEventId(null)
+          }
+        } else {
+          const firstCloudCopy = { ...documentRef.current, updatedAt: new Date().toISOString() }
+          await uploadDocument(firstCloudCopy)
+          if (cloudLoadRequestRef.current !== requestId) return
+          lastUploadedAtRef.current = firstCloudCopy.updatedAt
+          rememberSyncedAt(userId, firstCloudCopy.updatedAt)
+          setDocument(firstCloudCopy)
+        }
+
+        setCloudReady(true)
+        setSyncState('synced')
+      } catch (error) {
+        if (cloudLoadRequestRef.current !== requestId) return
+        setSyncState(navigator.onLine ? 'error' : 'offline')
+        setNotice({
+          kind: 'error',
+          text: `Не удалось загрузить данные из Supabase: ${error instanceof Error ? error.message : 'неизвестная ошибка'}`
+        })
+      }
+    })()
+
+    return () => {
+      if (cloudLoadRequestRef.current === requestId) cloudLoadRequestRef.current += 1
+    }
+  }, [hydrated, loadRetry, userId])
+
+  useEffect(() => {
+    if (!hydrated || !userId || !cloudReady || document.updatedAt === lastUploadedAtRef.current) return
+
+    const snapshot = document
+    const timer = window.setTimeout(() => {
+      setSyncState(navigator.onLine ? 'saving' : 'offline')
+      const upload = uploadQueueRef.current
+        .catch(() => undefined)
+        .then(() => uploadDocument(snapshot))
+      uploadQueueRef.current = upload.catch(() => undefined)
+
+      upload
+        .then(() => {
+          lastUploadedAtRef.current = snapshot.updatedAt
+          rememberSyncedAt(userId, snapshot.updatedAt)
+          if (documentRef.current.updatedAt === snapshot.updatedAt) setSyncState('synced')
+        })
+        .catch(() => {
+          if (documentRef.current.updatedAt === snapshot.updatedAt) {
+            setSyncState(navigator.onLine ? 'error' : 'offline')
+          }
+        })
+    }, 900)
+
+    return () => window.clearTimeout(timer)
+  }, [cloudReady, document, hydrated, saveRetry, userId])
 
   const years = useMemo(
     () => Array.from({ length: document.yearRange }, (_, index) => document.startYear + index),
@@ -194,7 +332,7 @@ function App() {
     event.target.value = ''
     if (!file) return
     try {
-      const imported = normalizeDocument(JSON.parse(await file.text()))
+      const imported = { ...normalizeDocument(JSON.parse(await file.text())), updatedAt: new Date().toISOString() }
       if (!window.confirm('Заменить текущую временную линию данными из файла?')) return
       setDocument(imported)
       setSelectedYear(imported.startYear)
@@ -210,39 +348,25 @@ function App() {
     try {
       await signInWithPassword(email.trim(), password)
       setPassword('')
-      notify('ok', 'Вход в Supabase выполнен')
+      notify('ok', 'Вход выполнен — загружаю данные из Supabase')
     } catch (error) {
       notify('error', error instanceof Error ? error.message : 'Не удалось войти в Supabase')
     }
   }
 
-  async function handleUpload() {
-    if (!window.confirm('Заменить облачную копию текущими данными с этого устройства?')) return
-    try {
-      await uploadDocument(document)
-      notify('ok', 'Данные сохранены в Supabase')
-    } catch (error) {
-      notify('error', error instanceof Error ? error.message : 'Ошибка отправки в облако')
-    }
-  }
-
-  async function handleDownload() {
-    if (!window.confirm('Загрузить облачную копию и заменить локальные данные?')) return
-    try {
-      const remote = await downloadDocument()
-      if (!remote) {
-        notify('error', 'В облаке пока нет сохранённой временной линии')
-        return
-      }
-      const normalized = normalizeDocument(remote)
-      setDocument(normalized)
-      setSelectedYear(normalized.startYear)
-      setSelectedEventId(null)
-      notify('ok', 'Облачная копия загружена')
-    } catch (error) {
-      notify('error', error instanceof Error ? error.message : 'Ошибка загрузки из облака')
-    }
-  }
+  const syncLabel = !userEmail
+    ? 'Сохранено локально'
+    : syncState === 'local'
+      ? 'Подготовка синхронизации…'
+    : syncState === 'loading'
+      ? 'Загрузка из облака…'
+      : syncState === 'saving'
+        ? 'Сохраняю…'
+        : syncState === 'synced'
+          ? 'Синхронизировано'
+          : syncState === 'offline'
+            ? 'Офлайн — сохранено локально'
+            : 'Ошибка синхронизации'
 
   const tabs = [
     { id: 'characters' as const, label: 'Герои', icon: 'users' as const },
@@ -276,7 +400,7 @@ function App() {
         </div>
 
         <div className="header-actions">
-          <span className="save-state"><span className="status-dot" />Сохранено</span>
+          <span className="save-state"><span className={`status-dot ${syncState}`} />{syncLabel}</span>
           <button className="icon-button" title="Импорт" aria-label="Импорт" onClick={() => importRef.current?.click()}>
             <Icon name="upload" size={18} />
           </button>
@@ -460,11 +584,12 @@ function App() {
                   <div className="setup-box"><strong>Облако не подключено</strong><p>Создайте файл <code>.env.local</code> по инструкции из README и перезапустите приложение.</p></div>
                 ) : userEmail ? (
                   <>
-                    <div className="account-card"><span className="status-dot online" /><div><small>Выполнен вход</small><strong>{userEmail}</strong></div></div>
-                    <button className="button primary" onClick={handleUpload}>Сохранить устройство в облако</button>
-                    <button className="button secondary" onClick={handleDownload}>Загрузить копию</button>
+                    <div className="account-card"><span className={`status-dot ${syncState}`} /><div><small>{syncLabel}</small><strong>{userEmail}</strong></div></div>
+                    {(syncState === 'error' || syncState === 'offline') && (
+                      <button className="button secondary" onClick={() => cloudReady ? setSaveRetry((current) => current + 1) : setLoadRetry((current) => current + 1)}>Повторить синхронизацию</button>
+                    )}
                     <button className="text-button danger" onClick={() => signOut().catch((error: Error) => notify('error', error.message))}>Выйти</button>
-                    <p className="help-text">«Сохранить» записывает текущую временную линию в таблицу Supabase. «Загрузить» заменяет локальную копию данными из Supabase.</p>
+                    <p className="help-text">После входа облачная копия загружается автоматически. Все дальнейшие изменения сохраняются в Supabase и локально на устройстве.</p>
                   </>
                 ) : (
                   <form className="form-stack" onSubmit={handlePasswordLogin}>
