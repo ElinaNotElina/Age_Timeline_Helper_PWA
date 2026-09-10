@@ -343,7 +343,7 @@ input, select, textarea { color: var(--cream); }
   .date-card, .timeline-card, .editor-card { border-radius: 21px; }
   .date-card { min-height: 96px; padding: 15px; }
   .date-center strong { font-size: 37px; }
-  .moon { width: 38px; height: 38px; top: 19px; }
+  .moon { width: 38px; height: 38px; top: 35px; }
   .moon::before { inset: 7px; }
   .moon span { width: 27px; height: 27px; }
   .section-heading h2 { font-size: 27px; }

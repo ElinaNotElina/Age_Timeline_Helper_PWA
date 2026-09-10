@@ -293,7 +293,7 @@ function App() {
         <section className="timeline-column">
           <div className="date-card glass">
             <div className="date-select">
-              <span className="eyebrow">ГОД</span>
+              <span className="eyebrow">Выбрать год</span>
               <select value={selectedYear} onChange={(event) => { setSelectedYear(Number(event.target.value)); setSelectedEventId(null) }}>
                 {years.map((year) => <option key={year}>{year}</option>)}
               </select>
